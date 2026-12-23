@@ -1,0 +1,25 @@
+# algorithm	password	rule	hash   (made for this repo; hashed with openssl)
+MD5	monkey	as is	d0763edaa9d9bd2a9516280e9044d885
+SHA-1	monkey	as is	ab87d24bdc7452e55738deb5f868e1f16dea5ace
+SHA-256	monkey	as is	000c285457fc971f862a79b786476c78812c8897063c6fa9c045f579a3b2d63f
+NTLM	monkey	as is	f2477a144dff4f216ab81f2ac3e3207d
+MD5	Dragon	capitalize	583f4be146b6127f9e4f3f036ce7df43
+SHA-1	Dragon	capitalize	eb22c5e28adf024cfee08804c00ddb9ac2973892
+SHA-256	Dragon	capitalize	bbe963c645f060d61857b416b39ec5dcf63f659a960bb2dc164b7faad2897783
+NTLM	Dragon	capitalize	70b82aa7d1208abbda1f08db8b5fe5b1
+MD5	p@$$w0rd	all swaps	b7463760284fd06773ac2a48e29b0acf
+SHA-1	p@$$w0rd	all swaps	f2f7d2a4e7c1d1fcc4ef7e7968586c99aade8b5b
+SHA-256	p@$$w0rd	all swaps	18f3c96386407ba486f6f6178a14639194e498c4f8338fc61bf2945653fe058a
+NTLM	p@$$w0rd	all swaps	0b72b560686bd245e7ec681919c50222
+MD5	dragon07	digits 07	707c80101ecbeac5890a6f2ae8d559c9
+SHA-1	dragon07	digits 07	e6ca02d9be2b3db3cd896df8dc72de88025c9e4b
+SHA-256	dragon07	digits 07	56b46c24a53f76c3848060b703dc5f3b46cf1f3f0a1692171eade5f0d8ccff5e
+NTLM	dragon07	digits 07	2ecfc8a9450923a693eaf22e2a5ab7d1
+MD5	Summer2024	capitalize + year 2024	e90664c0af74160644d29e4d6147969b
+SHA-1	Summer2024	capitalize + year 2024	6ea164759adccdf0b63c3e6a8a52792691f4c37b
+SHA-256	Summer2024	capitalize + year 2024	adfab358825331b18d79db5289eabf28a16bc1fc5fea3646a0c1f59bc358e557
+NTLM	Summer2024	capitalize + year 2024	349c161a3eb493c6347292a58528f923
+MD5	naïve	as is	63899c6b555841978b89319d701f9b5a
+SHA-1	naïve	as is	36bcace379bb5e15f73e77db99a4ac6e186f00db
+SHA-256	naïve	as is	f86fd89de87a848a45bfe77708d91a5d2ff48b8e4a4b98af5165af82692f8928
+NTLM	naïve	as is	c31b325af4969b08f44dd70cb1b85ba4
