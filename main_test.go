@@ -3,12 +3,16 @@ package main
 import (
 	"bytes"
 	"context"
+	"encoding/hex"
 	"encoding/json"
+	"errors"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
+	"testing/iotest"
 	"time"
 )
 
@@ -172,7 +176,45 @@ func TestCtrlCKeepsPartialResults(t *testing.T) {
 	if err := json.Unmarshal(out.Bytes(), &r); err != nil {
 		t.Fatalf("%v\n%s\n%s", err, out.String(), errb.String())
 	}
-	if cmd.ProcessState.ExitCode() != 1 || !r.Interrupted || r.Found != 1 {
+	if cmd.ProcessState.ExitCode() != 1 || !r.Interrupted || r.Complete || r.Found != 1 {
 		t.Errorf("exit %d\n%s", cmd.ProcessState.ExitCode(), out.String())
+	}
+}
+
+// A wordlist that fails partway must not look like a finished run.
+func TestJSONWordlistReadError(t *testing.T) {
+	var out, errb bytes.Buffer
+	stdin := io.MultiReader(strings.NewReader("monkey\n"), iotest.ErrReader(errors.New("disk gone")))
+	code := run([]string{"--json", "-w", "-", md5Monkey, md5Missing}, stdin, &out, &errb,
+		func() (context.Context, context.CancelFunc) { return context.WithCancel(context.Background()) })
+	var r map[string]any
+	if err := json.Unmarshal(out.Bytes(), &r); err != nil {
+		t.Fatal(err)
+	}
+	if code != 2 || r["complete"] != false || r["error"] != "reading the wordlist: disk gone" || r["found"] != 1.0 {
+		t.Errorf("exit %d\n%s", code, out.String())
+	}
+}
+
+func TestJSONComplete(t *testing.T) {
+	_, out, _ := runCLI(t, "", "--json", "-w", write(t, "monkey\n"), md5Missing)
+	var r map[string]any
+	if err := json.Unmarshal([]byte(out), &r); err != nil {
+		t.Fatal(err)
+	}
+	if _, has := r["error"]; has || r["complete"] != true {
+		t.Errorf("%s", out)
+	}
+}
+
+// Characters that are "printable" to Unicode but leave nothing on screen.
+func TestShowBlankLooking(t *testing.T) {
+	for _, in := range []string{
+		"\u2800", "\u2800\u2800\u2800", "pass\u2800", "\u3164", "\u115f", "\u1160", "\uffa0",
+		"\u034f", "\u17b4", "\ufe0f", "\U000e0100", "\U0001d159",
+	} {
+		if got, want := show([]byte(in)), "$HEX["+hex.EncodeToString([]byte(in))+"]"; got != want {
+			t.Errorf("show(%+q) = %q, want %q", in, got, want)
+		}
 	}
 }

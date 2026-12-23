@@ -30,12 +30,16 @@ type jsonReport struct {
 	Skipped     int64        `json:"skipped_words"`
 	Seconds     float64      `json:"seconds"`
 	Interrupted bool         `json:"interrupted"`
+	// Complete is false when the search stopped early, on an error or Ctrl+C.
+	Complete bool   `json:"complete"`
+	Error    string `json:"error,omitempty"`
 }
 
 func writeJSON(w io.Writer, r report, _ style) error {
 	out := jsonReport{
 		Results: []jsonResult{}, Found: r.found, Total: len(r.targets), Words: r.words,
 		Candidates: r.candidates, Skipped: r.skipped, Seconds: r.elapsed.Seconds(), Interrupted: r.interrupted,
+		Complete: r.err == "" && !r.interrupted, Error: r.err,
 	}
 	for i, t := range r.targets {
 		j := jsonResult{Hash: t.text, N: t.n, Algorithm: t.Algorithm.String(), Assumed: t.Assumed}

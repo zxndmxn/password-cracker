@@ -30,25 +30,25 @@ and `SHA256SUMS`, then:
 
 ```
 sha256sum -c SHA256SUMS
-install -Dm755 password-cracker-v0.1.0-linux-amd64 ~/.local/bin/password-cracker
+install -Dm755 password-cracker-v0.1.1-linux-amd64 ~/.local/bin/password-cracker
 install -Dm644 password-cracker.bash ~/.local/share/bash-completion/completions/password-cracker
 ```
 
 Or build it with Go (Go 1.21 and later download the needed version on demand):
 
 ```
-go install github.com/zxndmxn/password-cracker@v0.1.0
+go install github.com/zxndmxn/password-cracker@v0.1.1
 ```
 
 To rebuild the release binary and compare it byte for byte, build the tag from
 a clean clone:
 
 ```
-git clone --branch v0.1.0 https://github.com/zxndmxn/password-cracker
+git clone --branch v0.1.1 https://github.com/zxndmxn/password-cracker
 cd password-cracker
 GOTOOLCHAIN=go1.26.12 CGO_ENABLED=0 GOOS=linux GOARCH=amd64 \
-  go build -trimpath -ldflags "-s -w -X main.version=v0.1.0" -o password-cracker-v0.1.0-linux-amd64 .
-sha256sum password-cracker-v0.1.0-linux-amd64
+  go build -trimpath -ldflags "-s -w -X main.version=v0.1.1" -o password-cracker-v0.1.1-linux-amd64 .
+sha256sum password-cracker-v0.1.1-linux-amd64
 ```
 
 ## Usage
@@ -141,8 +141,9 @@ order is reported, whatever the worker count.
 - For NTLM a word is read as UTF-8. A word that is not valid UTF-8 is read as
   one character per byte (Latin-1).
 
-A password that is empty, has leading or trailing spaces, or has unprintable
-bytes is shown as `$HEX[...]`.
+A password that is empty, has leading or trailing spaces, or has unprintable or
+blank-looking characters (such as the empty braille cell, U+2800, or a variation
+selector) is shown as `$HEX[...]`. JSON output keeps the characters themselves.
 
 ## JSON
 
@@ -172,6 +173,11 @@ $ password-cracker --json -w testdata/words.txt d0763edaa9d9bd2a9516280e9044d885
   "interrupted": false
 }
 ```
+
+`complete` is `false` when the search stopped early, after Ctrl+C or when
+reading the wordlist failed partway. In the second case `error` says why and the
+exit status is `2`; results found before that are still listed. A broken hash
+line does not change `complete`: it is reported on stderr with exit status `2`.
 
 `n` is the line number with `-f`, else the argument number. `password` and
 `rule` are left out when nothing matched. A password that is not valid UTF-8

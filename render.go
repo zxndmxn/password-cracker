@@ -43,6 +43,7 @@ type report struct {
 	words, candidates, skipped int64
 	elapsed                    time.Duration
 	interrupted                bool
+	err                        string // the search stopped early because of it
 }
 
 // shorten keeps the first 8 and last 4 characters of a hash.
@@ -59,12 +60,20 @@ func show(p []byte) string {
 	s := string(p)
 	plain := len(p) > 0 && utf8.Valid(p) && s == strings.TrimSpace(s) && !strings.HasPrefix(s, "$HEX[")
 	for _, r := range s {
-		plain = plain && unicode.IsPrint(r)
+		plain = plain && unicode.IsPrint(r) && !looksBlank(r)
 	}
 	if plain {
 		return s
 	}
 	return "$HEX[" + hex.EncodeToString(p) + "]"
+}
+
+// looksBlank reports runes Unicode calls printable that draw nothing: the empty
+// braille cell, the empty musical notehead, Hangul fillers, variation selectors
+// and other default-ignorable code points.
+func looksBlank(r rune) bool {
+	return r == '\u2800' || r == '\U0001d159' ||
+		unicode.In(r, unicode.Other_Default_Ignorable_Code_Point, unicode.Variation_Selector)
 }
 
 // count writes 1234567 as 1,234,567.

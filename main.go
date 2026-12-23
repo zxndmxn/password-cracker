@@ -174,6 +174,11 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer, newContext fu
 		}
 	}
 	rep.interrupted = ctx.Err() != nil && rep.found < len(targets)
+	// Once everything is found nothing is left to search, so a read error that
+	// raced with the last match changes nothing.
+	if readErr != nil && rep.found < len(targets) {
+		rep.err = "reading the wordlist: " + readErr.Error()
+	}
 
 	if rep.skipped > 0 {
 		fmt.Fprintf(stderr, "password-cracker: skipped %s longer than %d bytes\n", plural(rep.skipped, "word"), crack.MaxWord)
@@ -189,8 +194,8 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer, newContext fu
 		return fail("%v", err)
 	}
 	switch {
-	case readErr != nil:
-		return fail("reading the wordlist: %v", readErr)
+	case rep.err != "":
+		return fail("%s", rep.err)
 	case bad > 0:
 		return 2
 	case rep.found < len(targets):
