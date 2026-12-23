@@ -1,11 +1,12 @@
 # password-cracker
 
-By [zxndmxn](https://github.com/zxndmxn) · [kamas.dev](https://kamas.dev)
+**Watch a weak password fall, and see which rule knocked it over.**
 
-A command-line tool that recovers weak passwords from unsalted hashes with a
-wordlist and a few mangling rules, and shows which rule did it. It is the
-companion to [hash-identifier](https://github.com/zxndmxn/hash-identifier): one
-names the hash, this one shows why a weak password falls.
+<img src="docs/hero.svg" width="480" alt="The word summer, capitalized plus 2024, matches a SHA-1 hash">
+
+A wordlist and a few mangling rules against unsalted MD5, SHA-1, SHA-256 and NTLM. Offline: no login guessing, no dumping, no telemetry. [hash-identifier](https://github.com/zxndmxn/hash-identifier) names the hash, this shows why it falls.
+
+## Try it
 
 ```
 $ password-cracker -w testdata/words.txt -f testdata/demo.txt
@@ -18,15 +19,9 @@ $ password-cracker -w testdata/words.txt -f testdata/demo.txt
 4 of 5 found · 5 words · 3,916 candidates · 0.0s
 ```
 
-For learning and authorized audits only. Use it on hashes you made or are
-authorized to test. It works offline on hashes you give it: it makes no network
-calls, does no login guessing, does not dump hashes from any system and sends
-no telemetry.
-
 ## Install
 
-From the releases page, download the Linux amd64 binary, `password-cracker.bash`
-and `SHA256SUMS`, then:
+Download the Linux amd64 binary, `password-cracker.bash` and `SHA256SUMS` from the releases page, then:
 
 ```
 sha256sum -c SHA256SUMS
@@ -34,24 +29,73 @@ install -Dm755 password-cracker-v0.1.1-linux-amd64 ~/.local/bin/password-cracker
 install -Dm644 password-cracker.bash ~/.local/share/bash-completion/completions/password-cracker
 ```
 
-Or build it with Go (Go 1.21 and later download the needed version on demand):
+Or with Go: `go install github.com/zxndmxn/password-cracker@v0.1.1`
+
+## Use
 
 ```
-go install github.com/zxndmxn/password-cracker@v0.1.1
+password-cracker -w words.txt HASH
+password-cracker -w words.txt -f hashes.txt
+password-cracker -t ntlm -w words.txt HASH
 ```
 
-To rebuild the release binary and compare it byte for byte, build the tag from
-a clean clone:
+A 32-hex hash is **assumed to be MD5**. For NTLM, say `-t ntlm`.
 
-```
-git clone --branch v0.1.1 https://github.com/zxndmxn/password-cracker
-cd password-cracker
-GOTOOLCHAIN=go1.26.12 CGO_ENABLED=0 GOOS=linux GOARCH=amd64 \
-  go build -trimpath -ldflags "-s -w -X main.version=v0.1.1" -o password-cracker-v0.1.1-linux-amd64 .
-sha256sum password-cracker-v0.1.1-linux-amd64
-```
+## The rules
 
-## Usage
+Each word is tried as it is, then changed. Rule names appear in the output.
+
+| Rule | Example from `password` |
+|------|-------------------------|
+| as is | `password` |
+| capitalize (first letter, a-z) | `Password` |
+| one swap: `a→@` `a→4` `e→3` `i→1` `o→0` `s→$` `s→5` (every occurrence) | `pa$$word` |
+| all swaps: `a→@` `e→3` `i→1` `o→0` `s→$` | `p@$$w0rd` |
+| capitalize + all swaps | `P@$$w0rd` |
+| digits: `0`-`9`, `00`-`99`, `123`, `1234`, `12345` | `password07` |
+| year: 1950-2030 | `password2024` |
+
+Digits and years are appended to the word, the capitalized word, the all-swaps
+word and both together. That is at most 787 candidates a word.
+
+When several words or rules give the same hash match, the first in wordlist
+order is reported, whatever the worker count.
+
+**Why it falls so fast:** these are fast, unsalted hashes. On one 8-core CPU, hashcat did MD5 about 860,000 times faster than cost-5 bcrypt. Store passwords with Argon2id, scrypt or bcrypt.
+
+## Limits
+
+A teaching tool, not a hashcat replacement: CPU only, no salts, no bcrypt, no masks or brute force. "Not found" does not mean strong.
+
+<details>
+<summary><b>Why slow hashes matter</b></summary>
+
+MD5, SHA-1, SHA-256 and NTLM were built to be fast, and fast is what an attacker
+wants. None of the hashes here is salted, so one guess is checked against every
+hash in the file at once.
+
+bcrypt, scrypt and Argon2 are built to be slow and use a salt. On the same
+8-core desktop CPU, `hashcat -b` 6.2.6 measured:
+
+| Hash | hashcat mode | Guesses per second |
+|------|-------------:|-------------------:|
+| MD5 | 0 | 1,206,700,000 |
+| bcrypt, cost 5 | 3200 | 1,405 |
+
+That is about 860,000 times slower, at a cost setting far below what a real
+application should use. Each step of bcrypt cost doubles the work, so cost 12 is
+128 times slower again: about 11 guesses per second, per salt. A wordlist that
+takes one second against MD5 would take about three and a half years. A graphics card widens both
+numbers, not the point.
+
+Store passwords with Argon2id, scrypt or bcrypt. A slow hash does not rescue
+`password123`, which is near the top of any list; it protects the passwords that
+are merely decent.
+
+</details>
+
+<details>
+<summary><b>All flags and exit codes</b></summary>
 
 ```
 password-cracker [flags] -w words.txt hash [hash ...]
@@ -80,7 +124,10 @@ terminal. Ctrl+C stops the run and prints what was found so far; a second
 Ctrl+C quits at once. Colour is used only on a terminal; `NO_COLOR` or
 `--no-color` turns it off.
 
-## Which algorithm
+</details>
+
+<details>
+<summary><b>Algorithm choice and input handling</b></summary>
 
 The type comes from the length of the hex string.
 
@@ -106,27 +153,7 @@ $ password-cracker -t ntlm -w testdata/words.txt 70b82aa7d1208abbda1f08db8b5fe5b
 Other algorithms share these lengths (MD4 and LM with 32, RIPEMD-160 with 40,
 SHA3-256 with 64) and are not supported.
 
-## Rules
-
-Each word is tried as it is, then changed. Rule names appear in the output.
-
-| Rule | Example from `password` |
-|------|-------------------------|
-| as is | `password` |
-| capitalize (first letter, a-z) | `Password` |
-| one swap: `a→@` `a→4` `e→3` `i→1` `o→0` `s→$` `s→5` (every occurrence) | `pa$$word` |
-| all swaps: `a→@` `e→3` `i→1` `o→0` `s→$` | `p@$$w0rd` |
-| capitalize + all swaps | `P@$$w0rd` |
-| digits: `0`-`9`, `00`-`99`, `123`, `1234`, `12345` | `password07` |
-| year: 1950-2030 | `password2024` |
-
-Digits and years are appended to the word, the capitalized word, the all-swaps
-word and both together. That is at most 787 candidates a word.
-
-When several words or rules give the same hash match, the first in wordlist
-order is reported, whatever the worker count.
-
-## Input
+### Input
 
 - Both inputs are read one line at a time. The wordlist is never held in
   memory: a 5,000,000-word, 61 MB list peaked at 14 MB of memory.
@@ -145,7 +172,10 @@ A password that is empty, has leading or trailing spaces, or has unprintable or
 blank-looking characters (such as the empty braille cell, U+2800, or a variation
 selector) is shown as `$HEX[...]`. JSON output keeps the characters themselves.
 
-## JSON
+</details>
+
+<details>
+<summary><b>JSON output</b></summary>
 
 ```
 $ password-cracker --json -w testdata/words.txt d0763edaa9d9bd2a9516280e9044d885
@@ -183,31 +213,10 @@ line does not change `complete`: it is reported on stderr with exit status `2`.
 `rule` are left out when nothing matched. A password that is not valid UTF-8
 comes as `password_hex`.
 
-## Why slow hashes matter
+</details>
 
-MD5, SHA-1, SHA-256 and NTLM were built to be fast, and fast is what an attacker
-wants. None of the hashes here is salted, so one guess is checked against every
-hash in the file at once.
-
-bcrypt, scrypt and Argon2 are built to be slow and use a salt. On the same
-8-core desktop CPU, `hashcat -b` 6.2.6 measured:
-
-| Hash | hashcat mode | Guesses per second |
-|------|-------------:|-------------------:|
-| MD5 | 0 | 1,206,700,000 |
-| bcrypt, cost 5 | 3200 | 1,405 |
-
-That is about 860,000 times slower, at a cost setting far below what a real
-application should use. Each step of bcrypt cost doubles the work, so cost 12 is
-128 times slower again: about 11 guesses per second, per salt. A wordlist that
-takes one second against MD5 would take about three and a half years. A graphics card widens both
-numbers, not the point.
-
-Store passwords with Argon2id, scrypt or bcrypt. A slow hash does not rescue
-`password123`, which is near the top of any list; it protects the passwords that
-are merely decent.
-
-## Limits
+<details>
+<summary><b>Every limit, and how it is checked</b></summary>
 
 - This is a teaching tool, not a hashcat replacement. CPU only, about 27
   million MD5 candidates per second with rules on the CPU above, against
@@ -219,15 +228,26 @@ are merely decent.
 - A password not found only means this wordlist and these rules did not reach
   it. It does not mean the password is strong.
 
-## Checked against
-
 `scripts/verify.sh` takes the made-up passwords in `testdata/samples.tsv`
 (hashed with OpenSSL), checks that this tool recovers each from
 `testdata/words.txt`, then has hashcat crack the same hashes. All 24 (six
 passwords, four algorithms) agree with hashcat 6.2.6. john was not compared:
 the installed core build has no raw MD5, SHA or NT formats.
 
-## Development
+</details>
+
+<details>
+<summary><b>Build and test</b></summary>
+
+Rebuild the release byte for byte:
+
+```
+git clone --branch v0.1.1 https://github.com/zxndmxn/password-cracker
+cd password-cracker
+GOTOOLCHAIN=go1.26.12 CGO_ENABLED=0 GOOS=linux GOARCH=amd64 \
+  go build -trimpath -ldflags "-s -w -X main.version=v0.1.1" -o password-cracker-v0.1.1-linux-amd64 .
+sha256sum password-cracker-v0.1.1-linux-amd64
+``````
 
 ```
 go test ./...
@@ -236,6 +256,10 @@ go vet ./...
 scripts/verify.sh   # hashcat is used if installed
 ```
 
-## License
+</details>
 
-MIT
+---
+
+Use it only on systems you own or are authorized to test.
+
+By [zxndmxn](https://github.com/zxndmxn) · [kamas.dev](https://kamas.dev) · [MIT](LICENSE)
