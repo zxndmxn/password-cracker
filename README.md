@@ -25,14 +25,19 @@ no telemetry.
 
 ## Install
 
-Linux amd64, from the latest release. The repository is private for now, so
-this uses a signed-in `gh`:
+From the releases page, download the Linux amd64 binary, `password-cracker.bash`
+and `SHA256SUMS`, then:
 
 ```
-gh release download v0.1.0 -R zxndmxn/password-cracker
 sha256sum -c SHA256SUMS
 install -Dm755 password-cracker-v0.1.0-linux-amd64 ~/.local/bin/password-cracker
 install -Dm644 password-cracker.bash ~/.local/share/bash-completion/completions/password-cracker
+```
+
+Or build it with Go (Go 1.21 and later download the needed version on demand):
+
+```
+go install github.com/zxndmxn/password-cracker@v0.1.0
 ```
 
 To rebuild the release binary and compare it byte for byte, build the tag from
@@ -179,7 +184,7 @@ wants. None of the hashes here is salted, so one guess is checked against every
 hash in the file at once.
 
 bcrypt, scrypt and Argon2 are built to be slow and use a salt. On the same
-8-core CPU (Ryzen 7 3800X), `hashcat -b` 6.2.6 measured:
+8-core desktop CPU, `hashcat -b` 6.2.6 measured:
 
 | Hash | hashcat mode | Guesses per second |
 |------|-------------:|-------------------:|
